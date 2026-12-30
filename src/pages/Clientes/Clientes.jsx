@@ -1,4 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  collection,
+  getDocs,
+  addDoc,
+  updateDoc,
+  doc,
+  deleteField,
+} from "firebase/firestore";
+
+import { auth, db } from "../../services/firebase/firebase";
 import "./Clientes.css";
 
 function Clientes() {
@@ -7,6 +17,9 @@ function Clientes() {
   const [busca, setBusca] = useState("");
   const [modalAberto, setModalAberto] = useState(false);
   const [clienteEditando, setClienteEditando] = useState(null);
+  const [carregandoLista, setCarregandoLista] = useState(true);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
 
   const formularioInicial = {
     nome: "",
@@ -18,7 +31,47 @@ function Clientes() {
 
   const [formulario, setFormulario] = useState(formularioInicial);
 
-  // Formatar telefone automaticamente
+  function obterColecaoClientes() {
+    const usuario = auth.currentUser;
+
+    if (!usuario) {
+      throw new Error("Usuário não autenticado. Faça login novamente.");
+    }
+
+    return collection(db, "papelarias", usuario.uid, "clientes");
+  }
+
+  // Carregar clientes do Firebase
+  useEffect(() => {
+    async function carregarClientes() {
+      try {
+        setCarregandoLista(true);
+        setErro("");
+
+        const colecao = obterColecaoClientes();
+        const resultado = await getDocs(colecao);
+
+        const lista = resultado.docs.map((documento) => ({
+          id: documento.id,
+          ...documento.data(),
+        }));
+
+        setClientes(lista.filter((cliente) => !cliente.excluido));
+        setClientesExcluidos(lista.filter((cliente) => cliente.excluido));
+      } catch (error) {
+        console.error("Erro ao carregar clientes:", error);
+        setErro(
+          "Não foi possível carregar os clientes. Verifique sua conexão e as permissões do Firebase.",
+        );
+      } finally {
+        setCarregandoLista(false);
+      }
+    }
+
+    carregarClientes();
+  }, []);
+
+  // Formatar telefone
   function formatarTelefone(valor) {
     const numeros = valor.replace(/\D/g, "").slice(0, 11);
 
@@ -37,30 +90,30 @@ function Clientes() {
     return `(${numeros.slice(0, 2)}) ${numeros.slice(2, 7)}-${numeros.slice(7)}`;
   }
 
-  // Abrir cadastro
   function abrirCadastro() {
     setClienteEditando(null);
     setFormulario({ ...formularioInicial });
+    setErro("");
     setModalAberto(true);
   }
 
-  // Editar cliente
   function editarCliente(cliente) {
     setClienteEditando(cliente);
 
     setFormulario({
-      nome: cliente.nome,
-      telefone: cliente.telefone,
-      email: cliente.email,
-      endereco: cliente.endereco,
-      observacoes: cliente.observacoes,
+      nome: cliente.nome || "",
+      telefone: cliente.telefone || "",
+      email: cliente.email || "",
+      endereco: cliente.endereco || "",
+      observacoes: cliente.observacoes || "",
     });
 
+    setErro("");
     setModalAberto(true);
   }
 
-  // Salvar cliente
-  function salvarCliente(event) {
+  // Salvar cliente no Firestore
+  async function salvarCliente(event) {
     event.preventDefault();
 
     const telefoneNumeros = formulario.telefone.replace(/\D/g, "");
@@ -82,32 +135,68 @@ function Clientes() {
 
     const dadosCliente = {
       ...formulario,
+      nome: formulario.nome.trim(),
       telefone: formatarTelefone(telefoneNumeros),
     };
 
-    if (clienteEditando) {
-      setClientes((lista) =>
-        lista.map((cliente) =>
-          cliente.id === clienteEditando.id
-            ? { ...cliente, ...dadosCliente }
-            : cliente,
-        ),
+    try {
+      setSalvando(true);
+      setErro("");
+
+      const colecao = obterColecaoClientes();
+
+      if (clienteEditando) {
+        const referencia = doc(
+          db,
+          "papelarias",
+          auth.currentUser.uid,
+          "clientes",
+          clienteEditando.id,
+        );
+
+        await updateDoc(referencia, dadosCliente);
+
+        setClientes((lista) =>
+          lista.map((cliente) =>
+            cliente.id === clienteEditando.id
+              ? { ...cliente, ...dadosCliente }
+              : cliente,
+          ),
+        );
+      } else {
+        const novoDocumento = await addDoc(colecao, {
+          ...dadosCliente,
+          ativo: true,
+          excluido: false,
+          dataCadastro: new Date().toISOString(),
+        });
+
+        setClientes((lista) => [
+          ...lista,
+          {
+            id: novoDocumento.id,
+            ...dadosCliente,
+            ativo: true,
+            excluido: false,
+            dataCadastro: new Date().toISOString(),
+          },
+        ]);
+      }
+
+      fecharModal();
+    } catch (error) {
+      console.error("Erro ao salvar cliente:", error);
+      setErro(
+        "Não foi possível salvar o cliente. Verifique sua conexão e as permissões do Firebase.",
       );
-    } else {
-      const novoCliente = {
-        id: Date.now(),
-        ...dadosCliente,
-        ativo: true,
-        dataCadastro: new Date().toISOString(),
-      };
-
-      setClientes((lista) => [...lista, novoCliente]);
+      alert(
+        "Erro ao salvar cliente. Abra o Console do navegador para ver os detalhes.",
+      );
+    } finally {
+      setSalvando(false);
     }
-
-    fecharModal();
   }
 
-  // Fechar modal
   function fecharModal() {
     setModalAberto(false);
     setClienteEditando(null);
@@ -115,89 +204,143 @@ function Clientes() {
   }
 
   // Inativar cliente
-  function inativarCliente(id) {
-    const confirmar = window.confirm("Deseja realmente inativar este cliente?");
+  async function inativarCliente(id) {
+    if (!window.confirm("Deseja realmente inativar este cliente?")) return;
 
-    if (!confirmar) return;
+    try {
+      const referencia = doc(
+        db,
+        "papelarias",
+        auth.currentUser.uid,
+        "clientes",
+        id,
+      );
 
-    setClientes((lista) =>
-      lista.map((cliente) =>
-        cliente.id === id ? { ...cliente, ativo: false } : cliente,
-      ),
-    );
+      await updateDoc(referencia, { ativo: false });
+
+      setClientes((lista) =>
+        lista.map((cliente) =>
+          cliente.id === id ? { ...cliente, ativo: false } : cliente,
+        ),
+      );
+    } catch (error) {
+      console.error("Erro ao inativar cliente:", error);
+      alert("Não foi possível inativar o cliente.");
+    }
   }
 
   // Ativar cliente
-  function ativarCliente(id) {
-    const confirmar = window.confirm("Deseja reativar este cliente?");
+  async function ativarCliente(id) {
+    if (!window.confirm("Deseja reativar este cliente?")) return;
 
-    if (!confirmar) return;
+    try {
+      const referencia = doc(
+        db,
+        "papelarias",
+        auth.currentUser.uid,
+        "clientes",
+        id,
+      );
 
-    setClientes((lista) =>
-      lista.map((cliente) =>
-        cliente.id === id ? { ...cliente, ativo: true } : cliente,
-      ),
-    );
+      await updateDoc(referencia, { ativo: true });
+
+      setClientes((lista) =>
+        lista.map((cliente) =>
+          cliente.id === id ? { ...cliente, ativo: true } : cliente,
+        ),
+      );
+    } catch (error) {
+      console.error("Erro ao ativar cliente:", error);
+      alert("Não foi possível ativar o cliente.");
+    }
   }
 
-  // Excluir cliente, enviando para a área de excluídos
-  function excluirCliente(id) {
-    const confirmar = window.confirm(
-      "Deseja excluir este cliente? Você poderá restaurá-lo depois.",
-    );
+  // Exclusão lógica
+  async function excluirCliente(id) {
+    if (
+      !window.confirm(
+        "Deseja excluir este cliente? Você poderá restaurá-lo depois.",
+      )
+    )
+      return;
 
-    if (!confirmar) return;
+    try {
+      const referencia = doc(
+        db,
+        "papelarias",
+        auth.currentUser.uid,
+        "clientes",
+        id,
+      );
+      const dataExclusao = new Date().toISOString();
 
-    const clienteExcluido = clientes.find((cliente) => cliente.id === id);
+      await updateDoc(referencia, {
+        excluido: true,
+        dataExclusao,
+      });
 
-    if (!clienteExcluido) return;
+      const cliente = clientes.find((item) => item.id === id);
 
-    setClientes((lista) => lista.filter((cliente) => cliente.id !== id));
+      if (!cliente) return;
 
-    setClientesExcluidos((lista) => [
-      ...lista,
-      {
-        ...clienteExcluido,
-        dataExclusao: new Date().toISOString(),
-      },
-    ]);
+      setClientes((lista) => lista.filter((item) => item.id !== id));
+
+      setClientesExcluidos((lista) => [
+        ...lista,
+        { ...cliente, excluido: true, dataExclusao },
+      ]);
+    } catch (error) {
+      console.error("Erro ao excluir cliente:", error);
+      alert("Não foi possível excluir o cliente.");
+    }
   }
 
-  // Restaurar cliente excluído
-  function restaurarCliente(id) {
-    const confirmar = window.confirm("Deseja restaurar este cliente?");
+  // Restaurar cliente
+  async function restaurarCliente(id) {
+    if (!window.confirm("Deseja restaurar este cliente?")) return;
 
-    if (!confirmar) return;
+    try {
+      const referencia = doc(
+        db,
+        "papelarias",
+        auth.currentUser.uid,
+        "clientes",
+        id,
+      );
 
-    const clienteRestaurado = clientesExcluidos.find(
-      (cliente) => cliente.id === id,
-    );
+      await updateDoc(referencia, {
+        excluido: false,
+        dataExclusao: deleteField(),
+      });
 
-    if (!clienteRestaurado) return;
+      const cliente = clientesExcluidos.find((item) => item.id === id);
 
-    // Copiar os dados e remover a data de exclusão
-    const dadosCliente = { ...clienteRestaurado };
-    delete dadosCliente.dataExclusao;
+      if (!cliente) return;
 
-    // Devolver o cliente para a lista principal
-    setClientes((lista) => [...lista, dadosCliente]);
+      // const { dataExclusao, ...dadosRestaurados } = cliente;
+      const dadosRestaurados = { ...cliente };
+      delete dadosRestaurados.dataExclusao;
 
-    // Remover da lista de excluídos
-    setClientesExcluidos((lista) =>
-      lista.filter((cliente) => cliente.id !== id),
-    );
+      setClientes((lista) => [
+        ...lista,
+        { ...dadosRestaurados, excluido: false },
+      ]);
 
-    alert("Cliente restaurado com sucesso!");
+      setClientesExcluidos((lista) => lista.filter((item) => item.id !== id));
+
+      alert("Cliente restaurado com sucesso!");
+    } catch (error) {
+      console.error("Erro ao restaurar cliente:", error);
+      alert("Não foi possível restaurar o cliente.");
+    }
   }
 
-  // Filtrar clientes ativos e inativos
   const clientesFiltrados = clientes.filter((cliente) =>
     `${cliente.nome} ${cliente.telefone}`
       .toLowerCase()
       .includes(busca.toLowerCase()),
   );
 
-  // Filtrar clientes excluídos
   const excluidosFiltrados = clientesExcluidos.filter((cliente) =>
     `${cliente.nome} ${cliente.telefone}`
       .toLowerCase()
@@ -206,7 +349,6 @@ function Clientes() {
 
   return (
     <div className="clientes-page">
-      {/* Cabeçalho */}
       <div className="clientes-header">
         <div>
           <h2>Clientes</h2>
@@ -217,17 +359,30 @@ function Clientes() {
           type="button"
           className="btn-novo-cliente"
           onClick={abrirCadastro}
+          disabled={carregandoLista}
         >
           <i className="pi pi-plus"></i>
           Novo cliente
         </button>
       </div>
 
-      {/* Busca */}
+      {erro && (
+        <div
+          style={{
+            padding: "12px",
+            marginBottom: "15px",
+            color: "#b42318",
+            background: "#feeceb",
+            borderRadius: "8px",
+          }}
+        >
+          {erro}
+        </div>
+      )}
+
       <div className="clientes-filtros">
         <div className="campo-busca">
           <i className="pi pi-search"></i>
-
           <input
             type="text"
             placeholder="Buscar por nome ou telefone..."
@@ -237,7 +392,6 @@ function Clientes() {
         </div>
       </div>
 
-      {/* Lista principal */}
       <div className="clientes-tabela">
         <table>
           <thead>
@@ -251,69 +405,69 @@ function Clientes() {
           </thead>
 
           <tbody>
-            {clientesFiltrados.map((cliente) => (
-              <tr key={cliente.id}>
-                <td>{cliente.nome}</td>
-                <td>{cliente.telefone || "-"}</td>
-                <td>{cliente.email || "-"}</td>
-
-                <td>
-                  <span
-                    className={
-                      cliente.ativo ? "status-ativo" : "status-inativo"
-                    }
-                  >
-                    {cliente.ativo ? "Ativo" : "Inativo"}
-                  </span>
-                </td>
-
-                <td>
-                  <div className="acoes-cliente">
-                    {/* Editar */}
-                    <button
-                      type="button"
-                      title="Editar cliente"
-                      onClick={() => editarCliente(cliente)}
-                    >
-                      <i className="pi pi-pencil"></i>
-                    </button>
-
-                    {/* Inativar */}
-                    {cliente.ativo && (
-                      <button
-                        type="button"
-                        title="Inativar cliente"
-                        onClick={() => inativarCliente(cliente.id)}
-                      >
-                        <i className="pi pi-ban"></i>
-                      </button>
-                    )}
-
-                    {/* Ativar */}
-                    {!cliente.ativo && (
-                      <button
-                        type="button"
-                        title="Ativar cliente"
-                        onClick={() => ativarCliente(cliente.id)}
-                      >
-                        <i className="pi pi-check-circle"></i>
-                      </button>
-                    )}
-
-                    {/* Excluir */}
-                    <button
-                      type="button"
-                      title="Excluir cliente"
-                      onClick={() => excluirCliente(cliente.id)}
-                    >
-                      <i className="pi pi-trash"></i>
-                    </button>
-                  </div>
+            {carregandoLista ? (
+              <tr>
+                <td colSpan="5" className="sem-clientes">
+                  Carregando clientes...
                 </td>
               </tr>
-            ))}
+            ) : (
+              clientesFiltrados.map((cliente) => (
+                <tr key={cliente.id}>
+                  <td>{cliente.nome}</td>
+                  <td>{cliente.telefone || "-"}</td>
+                  <td>{cliente.email || "-"}</td>
+                  <td>
+                    <span
+                      className={
+                        cliente.ativo ? "status-ativo" : "status-inativo"
+                      }
+                    >
+                      {cliente.ativo ? "Ativo" : "Inativo"}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="acoes-cliente">
+                      <button
+                        type="button"
+                        title="Editar cliente"
+                        onClick={() => editarCliente(cliente)}
+                      >
+                        <i className="pi pi-pencil"></i>
+                      </button>
 
-            {clientesFiltrados.length === 0 && (
+                      {cliente.ativo ? (
+                        <button
+                          type="button"
+                          title="Inativar cliente"
+                          onClick={() => inativarCliente(cliente.id)}
+                        >
+                          <i className="pi pi-ban"></i>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          title="Ativar cliente"
+                          onClick={() => ativarCliente(cliente.id)}
+                        >
+                          <i className="pi pi-check-circle"></i>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        title="Excluir cliente"
+                        onClick={() => excluirCliente(cliente.id)}
+                      >
+                        <i className="pi pi-trash"></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+
+            {!carregandoLista && clientesFiltrados.length === 0 && (
               <tr>
                 <td colSpan="5" className="sem-clientes">
                   Nenhum cliente cadastrado.
@@ -324,7 +478,6 @@ function Clientes() {
         </table>
       </div>
 
-      {/* Área de clientes excluídos */}
       <div className="clientes-tabela" style={{ marginTop: "30px" }}>
         <div style={{ padding: "20px 20px 10px" }}>
           <h3 style={{ color: "#17243a", fontSize: "17px" }}>
@@ -354,11 +507,11 @@ function Clientes() {
                 <td>{cliente.nome}</td>
                 <td>{cliente.telefone || "-"}</td>
                 <td>{cliente.email || "-"}</td>
-
                 <td>
-                  {new Date(cliente.dataExclusao).toLocaleDateString("pt-BR")}
+                  {cliente.dataExclusao
+                    ? new Date(cliente.dataExclusao).toLocaleDateString("pt-BR")
+                    : "-"}
                 </td>
-
                 <td>
                   <div className="acoes-cliente">
                     <button
@@ -384,13 +537,11 @@ function Clientes() {
         </table>
       </div>
 
-      {/* Modal de cadastro e edição */}
       {modalAberto && (
         <div className="modal-overlay">
           <div className="modal-cliente">
             <div className="modal-header">
               <h3>{clienteEditando ? "Editar cliente" : "Novo cliente"}</h3>
-
               <button type="button" onClick={fecharModal}>
                 ×
               </button>
@@ -402,10 +553,7 @@ function Clientes() {
                 type="text"
                 value={formulario.nome}
                 onChange={(event) =>
-                  setFormulario({
-                    ...formulario,
-                    nome: event.target.value,
-                  })
+                  setFormulario({ ...formulario, nome: event.target.value })
                 }
                 placeholder="Nome do cliente"
                 required
@@ -432,10 +580,7 @@ function Clientes() {
                 type="email"
                 value={formulario.email}
                 onChange={(event) =>
-                  setFormulario({
-                    ...formulario,
-                    email: event.target.value,
-                  })
+                  setFormulario({ ...formulario, email: event.target.value })
                 }
                 placeholder="email@exemplo.com"
               />
@@ -445,10 +590,7 @@ function Clientes() {
                 type="text"
                 value={formulario.endereco}
                 onChange={(event) =>
-                  setFormulario({
-                    ...formulario,
-                    endereco: event.target.value,
-                  })
+                  setFormulario({ ...formulario, endereco: event.target.value })
                 }
                 placeholder="Endereço do cliente"
               />
@@ -474,8 +616,16 @@ function Clientes() {
                   Cancelar
                 </button>
 
-                <button type="submit" className="btn-salvar">
-                  {clienteEditando ? "Salvar alterações" : "Salvar cliente"}
+                <button
+                  type="submit"
+                  className="btn-salvar"
+                  disabled={salvando}
+                >
+                  {salvando
+                    ? "Salvando..."
+                    : clienteEditando
+                      ? "Salvar alterações"
+                      : "Salvar cliente"}
                 </button>
               </div>
             </form>
