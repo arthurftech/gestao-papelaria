@@ -1,0 +1,220 @@
+.clientes-page {
+  width: 100%;
+}
+
+.clientes-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+.clientes-header h2 {
+  color: #17243a;
+  font-size: 23px;
+}
+
+.clientes-header p {
+  color: #8994a5;
+  margin-top: 7px;
+  font-size: 14px;
+}
+
+.btn-novo-cliente,
+.btn-salvar {
+  background: #315ee7;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 18px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-novo-cliente i {
+  margin-right: 8px;
+}
+
+.clientes-filtros {
+  margin-bottom: 20px;
+}
+
+.campo-busca {
+  background: white;
+  border: 1px solid #e5eaf1;
+  border-radius: 9px;
+  padding: 0 15px;
+  display: flex;
+  align-items: center;
+  max-width: 450px;
+  height: 46px;
+  gap: 10px;
+}
+
+.campo-busca i {
+  color: #8994a5;
+}
+
+.campo-busca input {
+  border: none;
+  outline: none;
+  width: 100%;
+  height: 100%;
+}
+
+.clientes-tabela {
+  background: white;
+  border: 1px solid #e9edf3;
+  border-radius: 12px;
+  overflow-x: auto;
+}
+
+.clientes-tabela table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  min-width: 650px;
+}
+
+.clientes-tabela th {
+  background: #f8f9fc;
+  color: #788397;
+  font-size: 12px;
+  text-transform: uppercase;
+  padding: 17px;
+}
+
+.clientes-tabela td {
+  padding: 17px;
+  border-top: 1px solid #edf0f5;
+  color: #344054;
+  font-size: 14px;
+}
+
+.status-ativo,
+.status-inativo {
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-ativo {
+  background: #e5f8ed;
+  color: #16834a;
+}
+
+.status-inativo {
+  background: #fce8e8;
+  color: #c03939;
+}
+
+.acoes-cliente {
+  display: flex;
+  gap: 8px;
+}
+
+.acoes-cliente button {
+  border: none;
+  background: #f0f3f9;
+  color: #526078;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.sem-clientes {
+  text-align: center;
+  color: #8994a5 !important;
+  padding: 35px !important;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 25, 40, 0.55);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  z-index: 1000;
+}
+
+.modal-cliente {
+  background: white;
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 14px;
+  padding: 25px;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.modal-header h3 {
+  color: #17243a;
+}
+
+.modal-header button {
+  border: none;
+  background: transparent;
+  font-size: 26px;
+  cursor: pointer;
+  color: #778397;
+}
+
+.modal-cliente form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.modal-cliente label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #344054;
+  margin-top: 7px;
+}
+
+.modal-cliente input,
+.modal-cliente textarea {
+  border: 1px solid #dfe5ed;
+  border-radius: 7px;
+  padding: 12px;
+  outline: none;
+  width: 100%;
+  font-size: 14px;
+}
+
+.modal-cliente input:focus,
+.modal-cliente textarea:focus {
+  border-color: #315ee7;
+}
+
+.modal-cliente textarea {
+  resize: vertical;
+  min-height: 85px;
+}
+
+.modal-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.btn-cancelar {
+  background: #edf0f5;
+  color: #526078;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 18px;
+  cursor: pointer;
+}
