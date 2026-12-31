@@ -75,6 +75,7 @@ function Produtos() {
     return () => {
       ativo = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function limparFormulario() {
