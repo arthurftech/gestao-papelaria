@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import {
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+} from "firebase/auth";
+
 import { auth } from "../../services/firebase/firebase";
 import "./Login.css";
 
@@ -7,12 +11,19 @@ function Login() {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
+  const [mensagem, setMensagem] = useState("");
+
   const [carregando, setCarregando] = useState(false);
+  const [enviandoRecuperacao, setEnviandoRecuperacao] = useState(false);
+
   const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [modoRecuperacao, setModoRecuperacao] = useState(false);
 
   async function fazerLogin(event) {
     event.preventDefault();
+
     setErro("");
+    setMensagem("");
     setCarregando(true);
 
     try {
@@ -34,6 +45,46 @@ function Login() {
     } finally {
       setCarregando(false);
     }
+  }
+
+  async function recuperarSenha(event) {
+    event.preventDefault();
+
+    setErro("");
+    setMensagem("");
+    setEnviandoRecuperacao(true);
+
+    try {
+      await sendPasswordResetEmail(auth, email);
+
+      setMensagem(
+        "Se existir uma conta com esse e-mail, você receberá uma mensagem com as instruções para redefinir sua senha.",
+      );
+    } catch (error) {
+      console.error("Erro ao recuperar senha:", error);
+
+      if (error.code === "auth/invalid-email") {
+        setErro("Informe um endereço de e-mail válido.");
+      } else if (error.code === "auth/too-many-requests") {
+        setErro("Muitas tentativas. Aguarde um pouco e tente novamente.");
+      } else {
+        setErro("Não foi possível enviar o e-mail. Tente novamente.");
+      }
+    } finally {
+      setEnviandoRecuperacao(false);
+    }
+  }
+
+  function abrirRecuperacao() {
+    setErro("");
+    setMensagem("");
+    setModoRecuperacao(true);
+  }
+
+  function voltarLogin() {
+    setErro("");
+    setMensagem("");
+    setModoRecuperacao(false);
   }
 
   return (
@@ -90,64 +141,133 @@ function Login() {
         <section className="login-form-panel">
           <div className="login-form-container">
             <div className="login-heading">
-              <span className="login-eyebrow">ACESSO AO SISTEMA</span>
-              <h2>Bem-vindo de volta.</h2>
-              <p>Informe seus dados para acessar sua conta.</p>
+              <span className="login-eyebrow">
+                {modoRecuperacao
+                  ? "RECUPERAÇÃO DE ACESSO"
+                  : "ACESSO AO SISTEMA"}
+              </span>
+
+              <h2>
+                {modoRecuperacao ? "Recuperar senha." : "Bem-vindo de volta."}
+              </h2>
+
+              <p>
+                {modoRecuperacao
+                  ? "Informe seu e-mail cadastrado para receber o link de recuperação."
+                  : "Informe seus dados para acessar sua conta."}
+              </p>
             </div>
 
-            <form onSubmit={fazerLogin}>
-              <div className="login-field">
-                <label htmlFor="email">E-mail</label>
-                <input
-                  id="email"
-                  type="email"
-                  placeholder="seuemail@exemplo.com"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  autoComplete="username"
-                  required
-                />
-              </div>
+            {modoRecuperacao ? (
+              <form onSubmit={recuperarSenha}>
+                <div className="login-field">
+                  <label htmlFor="email">E-mail cadastrado</label>
 
-              <div className="login-field">
-                <label htmlFor="senha">Senha</label>
-
-                <div className="password-wrapper">
                   <input
-                    id="senha"
-                    type={mostrarSenha ? "text" : "password"}
-                    placeholder="Digite sua senha"
-                    value={senha}
-                    onChange={(event) => setSenha(event.target.value)}
-                    autoComplete="current-password"
+                    id="email"
+                    type="email"
+                    placeholder="seuemail@exemplo.com"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    autoComplete="email"
                     required
                   />
+                </div>
 
-                  <button
-                    type="button"
-                    className="show-password"
-                    onClick={() => setMostrarSenha(!mostrarSenha)}
-                  >
-                    {mostrarSenha ? "Ocultar" : "Mostrar"}
+                {erro && (
+                  <div className="login-error" role="alert">
+                    {erro}
+                  </div>
+                )}
+
+                {mensagem && (
+                  <div className="login-success" role="status">
+                    {mensagem}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="login-button"
+                  disabled={enviandoRecuperacao}
+                >
+                  {enviandoRecuperacao
+                    ? "Enviando..."
+                    : "Enviar link de recuperação"}
+
+                  {!enviandoRecuperacao && <span aria-hidden="true">→</span>}
+                </button>
+
+                <button
+                  type="button"
+                  className="back-login-button"
+                  onClick={voltarLogin}
+                >
+                  ← Voltar para o login
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={fazerLogin}>
+                <div className="login-field">
+                  <label htmlFor="email">E-mail</label>
+
+                  <input
+                    id="email"
+                    type="email"
+                    placeholder="seuemail@exemplo.com"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    autoComplete="username"
+                    required
+                  />
+                </div>
+
+                <div className="login-field">
+                  <label htmlFor="senha">Senha</label>
+
+                  <div className="password-wrapper">
+                    <input
+                      id="senha"
+                      type={mostrarSenha ? "text" : "password"}
+                      placeholder="Digite sua senha"
+                      value={senha}
+                      onChange={(event) => setSenha(event.target.value)}
+                      autoComplete="current-password"
+                      required
+                    />
+
+                    <button
+                      type="button"
+                      className="show-password"
+                      onClick={() => setMostrarSenha(!mostrarSenha)}
+                    >
+                      {mostrarSenha ? "Ocultar" : "Mostrar"}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="forgot-password">
+                  <button type="button" onClick={abrirRecuperacao}>
+                    Esqueceu sua senha?
                   </button>
                 </div>
-              </div>
 
-              {erro && (
-                <div className="login-error" role="alert">
-                  {erro}
-                </div>
-              )}
+                {erro && (
+                  <div className="login-error" role="alert">
+                    {erro}
+                  </div>
+                )}
 
-              <button
-                type="submit"
-                className="login-button"
-                disabled={carregando}
-              >
-                {carregando ? "Entrando..." : "Entrar"}
-                {!carregando && <span aria-hidden="true">→</span>}
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  className="login-button"
+                  disabled={carregando}
+                >
+                  {carregando ? "Entrando..." : "Entrar"}
+                  {!carregando && <span aria-hidden="true">→</span>}
+                </button>
+              </form>
+            )}
 
             <div className="login-security">
               <span className="security-indicator"></span>

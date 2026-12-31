@@ -6,6 +6,7 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { auth } from "./services/firebase/firebase";
 
 import Clientes from "./pages/Clientes/Clientes";
+import Produtos from "./pages/Produtos/Produtos";
 import Login from "./pages/Login/Login";
 
 import "./App.css";
@@ -162,8 +163,15 @@ function App() {
 
             <Route path="/clientes" element={<Clientes />} />
 
+            <Route path="/produtos" element={<Produtos />} />
+
             {menuItems
-              .filter((item) => item.path !== "/" && item.path !== "/clientes")
+              .filter(
+                (item) =>
+                  item.path !== "/" &&
+                  item.path !== "/clientes" &&
+                  item.path !== "/produtos",
+              )
               .map((item) => (
                 <Route
                   key={item.path}
