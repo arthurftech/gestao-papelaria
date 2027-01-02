@@ -176,15 +176,13 @@ function Dashboard() {
         </div>
       </div>
 
-      <div className="dashboard-grid">
+      <div className="dashboard-grid dashboard-grid-unico">
         <div className="panel">
           <div className="dashboard-panel-cabecalho">
             <div>
               <h3>Produções recentes</h3>
               <p>Acompanhe as últimas produções cadastradas.</p>
             </div>
-
-            <i className="pi pi-list dashboard-panel-icone"></i>
           </div>
 
           {dados.producoesRecentes.length === 0 ? (
@@ -226,29 +224,6 @@ function Dashboard() {
               ))}
             </div>
           )}
-        </div>
-
-        <div className="panel">
-          <h3>Acesso rápido</h3>
-
-          <p>Selecione uma opção no menu para acessar os módulos do sistema.</p>
-
-          <div className="dashboard-resumo">
-            <p>
-              <strong>{dados.clientes}</strong> clientes cadastrados
-            </p>
-
-            <p>
-              <strong>{dados.produtos}</strong> produtos cadastrados
-            </p>
-
-            <p>
-              <strong>
-                {dados.producoesAguardando + dados.producoesEmAndamento}
-              </strong>{" "}
-              produções pendentes de conclusão
-            </p>
-          </div>
         </div>
       </div>
     </>
